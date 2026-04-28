@@ -1,0 +1,160 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Tic-Tac-Toe IA · Minimax</title>
+<script src="game.js"></script>
+<link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;700;800&family=JetBrains+Mono:wght@400;700&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #0a0a0f; --surface: #12121a; --border: #1e1e2e;
+    --accent-x: #ff4d6d; --accent-o: #4cc9f0; --accent-hint: #f8c948; --accent-win: #a0e857;
+    --text: #e8e8f0; --muted: #555570;
+    --glow-x: rgba(255,77,109,0.35); --glow-o: rgba(76,201,240,0.35); --glow-win: rgba(160,232,87,0.4);
+  }
+  * { margin:0; padding:0; box-sizing:border-box; }
+  body {
+    background:var(--bg); color:var(--text); font-family:'Syne',sans-serif;
+    min-height:100vh; display:flex; flex-direction:column; align-items:center;
+    justify-content:center; padding:20px; overflow-x:hidden;
+  }
+  body::before { content:''; position:fixed; top:-40%; left:-20%; width:60%; height:80%;
+    background:radial-gradient(ellipse, rgba(255,77,109,0.07) 0%, transparent 70%);
+    pointer-events:none; z-index:0; }
+  body::after { content:''; position:fixed; bottom:-40%; right:-20%; width:60%; height:80%;
+    background:radial-gradient(ellipse, rgba(76,201,240,0.07) 0%, transparent 70%);
+    pointer-events:none; z-index:0; }
+  .container { position:relative; z-index:1; width:100%; max-width:440px; display:flex; flex-direction:column; align-items:center; gap:14px; }
+  .header { text-align:center; width:100%; }
+  .header h1 { font-size:clamp(1.6rem,6vw,2.2rem); font-weight:800; letter-spacing:-0.03em;
+    background:linear-gradient(135deg,var(--accent-x),var(--accent-o));
+    -webkit-background-clip:text; -webkit-text-fill-color:transparent; background-clip:text; }
+  .header p { font-family:'JetBrains Mono',monospace; font-size:0.7rem; color:var(--muted); margin-top:4px; letter-spacing:0.15em; text-transform:uppercase; }
+
+  .scoreboard { display:flex; gap:10px; width:100%; }
+  .score-card { flex:1; background:var(--surface); border:1px solid var(--border); border-radius:12px; padding:12px 10px; text-align:center; transition:border-color .3s,box-shadow .3s; }
+  .score-card.active-turn { border-color:var(--accent-x); box-shadow:0 0 20px var(--glow-x); }
+  .score-card.active-turn.o-card { border-color:var(--accent-o); box-shadow:0 0 20px var(--glow-o); }
+  .score-card .label { font-family:'JetBrains Mono',monospace; font-size:0.6rem; letter-spacing:0.15em; text-transform:uppercase; color:var(--muted); margin-bottom:4px; }
+  .score-card .player-symbol { font-size:1.4rem; font-weight:800; line-height:1; }
+  .score-card.x-card .player-symbol { color:var(--accent-x); }
+  .score-card.o-card .player-symbol { color:var(--accent-o); }
+  .score-card .score-val { font-size:1.6rem; font-weight:800; margin-top:2px; }
+  .score-card .player-name { font-size:0.65rem; color:var(--muted); margin-top:2px; font-family:'JetBrains Mono',monospace; }
+  .score-card.draws-card .player-symbol { color:var(--muted); font-size:1rem; margin-bottom:4px; }
+
+  .section-label { width:100%; font-family:'JetBrains Mono',monospace; font-size:0.6rem; color:var(--muted); letter-spacing:0.15em; text-transform:uppercase; }
+  .difficulty-row { display:flex; gap:6px; width:100%; }
+  .diff-btn { flex:1; padding:9px 4px; border-radius:8px; border:1.5px solid var(--border); background:transparent; color:var(--muted); font-family:'JetBrains Mono',monospace; font-size:0.62rem; cursor:pointer; transition:all .2s; text-align:center; line-height:1.5; }
+  .diff-btn:hover { background:var(--surface); color:var(--text); }
+  .diff-btn.active.easy { border-color:#a0e857; color:#a0e857; background:rgba(160,232,87,0.07); }
+  .diff-btn.active.medium { border-color:#f8c948; color:#f8c948; background:rgba(248,201,72,0.07); }
+  .diff-btn.active.hard { border-color:#ff9f43; color:#ff9f43; background:rgba(255,159,67,0.07); }
+  .diff-btn.active.impossible { border-color:#ff4d6d; color:#ff4d6d; background:rgba(255,77,109,0.07); }
+  .diff-desc { width:100%; font-family:'JetBrains Mono',monospace; font-size:0.65rem; text-align:center; padding:7px 12px; border-radius:8px; background:var(--surface); border:1px solid var(--border); line-height:1.5; }
+
+  .mode-row { display:flex; gap:6px; width:100%; }
+  .mode-btn { flex:1; padding:8px 4px; border-radius:8px; border:1.5px solid var(--border); background:transparent; color:var(--muted); font-family:'JetBrains Mono',monospace; font-size:0.62rem; cursor:pointer; transition:all .2s; }
+  .mode-btn.active { background:var(--surface); border-color:var(--accent-o); color:var(--accent-o); }
+  .mode-btn:hover { color:var(--text); background:var(--surface); }
+  .start-row { display:flex; gap:6px; width:100%; align-items:center; }
+  .start-row .label { font-family:'JetBrains Mono',monospace; font-size:0.62rem; color:var(--muted); white-space:nowrap; }
+  .start-btn { flex:1; padding:7px 6px; border-radius:8px; border:1.5px solid var(--border); background:transparent; color:var(--muted); font-family:'JetBrains Mono',monospace; font-size:0.62rem; cursor:pointer; transition:all .2s; }
+  .start-btn.active { background:var(--surface); }
+  .start-btn.x-start.active { border-color:var(--accent-x); color:var(--accent-x); }
+  .start-btn.o-start.active { border-color:var(--accent-o); color:var(--accent-o); }
+  .start-btn:hover { background:var(--surface); color:var(--text); }
+
+  .status-bar { width:100%; background:var(--surface); border:1px solid var(--border); border-radius:10px; padding:10px 16px; text-align:center; font-family:'JetBrains Mono',monospace; font-size:0.8rem; min-height:42px; display:flex; align-items:center; justify-content:center; transition:all .4s; }
+  .status-bar.win { border-color:var(--accent-win); color:var(--accent-win); box-shadow:0 0 20px var(--glow-win); }
+  .status-bar.draw { border-color:var(--accent-hint); color:var(--accent-hint); }
+
+  .grid { display:grid; grid-template-columns:repeat(3,1fr); gap:8px; width:100%; aspect-ratio:1; }
+  .cell { background:var(--surface); border:1.5px solid var(--border); border-radius:14px; display:flex; align-items:center; justify-content:center; font-size:clamp(2rem,10vw,3.5rem); font-weight:800; cursor:pointer; transition:background .15s,border-color .2s,transform .1s,box-shadow .2s; user-select:none; }
+  .cell:hover:not(.taken):not(.game-over) { background:#1a1a28; border-color:var(--muted); transform:scale(1.03); }
+  .cell:active:not(.taken):not(.game-over) { transform:scale(0.97); }
+  .cell.x { color:var(--accent-x); border-color:rgba(255,77,109,.3); text-shadow:0 0 20px var(--glow-x); }
+  .cell.o { color:var(--accent-o); border-color:rgba(76,201,240,.3); text-shadow:0 0 20px var(--glow-o); }
+  .cell.win-cell { background:rgba(160,232,87,.08); border-color:var(--accent-win); box-shadow:0 0 18px var(--glow-win); animation:winPulse 1.4s ease-in-out infinite; }
+  .cell.hint-cell { border-color:var(--accent-hint); box-shadow:0 0 18px rgba(248,201,72,.4); animation:hintPulse 1.2s ease-in-out infinite; }
+  .cell.pop { animation:cellPop .28s cubic-bezier(0.34,1.56,0.64,1); }
+  @keyframes cellPop { 0%{transform:scale(.6);opacity:.5} 100%{transform:scale(1);opacity:1} }
+  @keyframes winPulse { 0%,100%{box-shadow:0 0 12px var(--glow-win)} 50%{box-shadow:0 0 28px rgba(160,232,87,.6)} }
+  @keyframes hintPulse { 0%,100%{box-shadow:0 0 12px rgba(248,201,72,.3)} 50%{box-shadow:0 0 28px rgba(248,201,72,.6)} }
+
+  .btn-row { display:flex; gap:8px; width:100%; }
+  .btn { flex:1; padding:11px 8px; border-radius:10px; border:1.5px solid var(--border); background:var(--surface); color:var(--text); font-family:'Syne',sans-serif; font-size:.8rem; font-weight:700; cursor:pointer; letter-spacing:.04em; transition:all .2s; }
+  .btn:hover { background:#1a1a28; transform:translateY(-1px); }
+  .btn:active { transform:translateY(0); }
+  .btn.hint-btn { border-color:rgba(248,201,72,.5); color:var(--accent-hint); }
+  .btn.hint-btn:hover { border-color:var(--accent-hint); box-shadow:0 0 16px rgba(248,201,72,.25); }
+  .btn.new-btn { border-color:rgba(160,232,87,.4); color:var(--accent-win); }
+  .btn.new-btn:hover { border-color:var(--accent-win); box-shadow:0 0 16px var(--glow-win); }
+  .btn.reset-btn { color:var(--muted); }
+  .btn:disabled { opacity:.35; cursor:not-allowed; transform:none; }
+
+  .hint-info { width:100%; background:rgba(248,201,72,.06); border:1px solid rgba(248,201,72,.2); border-radius:10px; padding:10px 14px; font-family:'JetBrains Mono',monospace; font-size:.68rem; color:var(--accent-hint); display:none; animation:fadeIn .3s ease; line-height:1.7; white-space:pre-line; }
+  .hint-info.visible { display:block; }
+  @keyframes fadeIn { from{opacity:0;transform:translateY(4px)} to{opacity:1;transform:none} }
+  .thinking { width:100%; text-align:center; font-family:'JetBrains Mono',monospace; font-size:.65rem; color:var(--muted); height:16px; letter-spacing:.1em; }
+  .thinking.active { color:var(--accent-o); animation:blink .9s step-end infinite; }
+  @keyframes blink { 50%{opacity:.3} }
+</style>
+</head>
+<body>
+<div class="container">
+  <div class="header">
+    <h1>TIC-TAC-TOE IA</h1>
+    <p>Minimax · Alpha-Beta · Niveaux de difficulté</p>
+  </div>
+
+  <div class="scoreboard">
+    <div class="score-card x-card" id="sc-x">
+      <div class="label">Joueur</div><div class="player-symbol">X</div>
+      <div class="score-val" id="score-x">0</div><div class="player-name" id="name-x">HUMAN</div>
+    </div>
+    <div class="score-card draws-card">
+      <div class="label">Nuls</div><div class="player-symbol">—</div>
+      <div class="score-val" id="score-d">0</div><div class="player-name">DRAWS</div>
+    </div>
+    <div class="score-card o-card" id="sc-o">
+      <div class="label">IA</div><div class="player-symbol">O</div>
+      <div class="score-val" id="score-o">0</div><div class="player-name" id="name-o">AI</div>
+    </div>
+  </div>
+
+  <div class="section-label">NIVEAU DE L'IA</div>
+  <div class="difficulty-row">
+    <button class="diff-btn easy"       id="diff-easy"       onclick="setDifficulty('easy')">😊<br>Facile</button>
+    <button class="diff-btn medium"     id="diff-medium"     onclick="setDifficulty('medium')">🤔<br>Moyen</button>
+    <button class="diff-btn hard"       id="diff-hard"       onclick="setDifficulty('hard')">😤<br>Difficile</button>
+    <button class="diff-btn impossible" id="diff-impossible" onclick="setDifficulty('impossible')">💀<br>Impossible</button>
+  </div>
+  <div class="diff-desc" id="diff-desc"></div>
+
+  <div class="mode-row">
+    <button class="mode-btn active" onclick="setMode('hvai')" id="mode-hvai">👤 vs 🤖</button>
+    <button class="mode-btn" onclick="setMode('hvh')" id="mode-hvh">👤 vs 👤</button>
+    <button class="mode-btn" onclick="setMode('aivai')" id="mode-aivai">🤖 vs 🤖</button>
+  </div>
+  <div class="start-row">
+    <span class="label">COMMENCE :</span>
+    <button class="start-btn x-start active" id="start-x" onclick="setStarter('X')">X (Human)</button>
+    <button class="start-btn o-start" id="start-o" onclick="setStarter('O')">O (AI)</button>
+  </div>
+
+  <div class="status-bar" id="status">Chargement…</div>
+  <div class="grid" id="grid"></div>
+  <div class="thinking" id="thinking"></div>
+  <div class="hint-info" id="hint-info"></div>
+  <div class="btn-row">
+    <button class="btn new-btn" onclick="newGame()">▶ Nouvelle partie</button>
+    <button class="btn hint-btn" id="hint-btn" onclick="showHint()">💡 Hint</button>
+    <button class="btn reset-btn" onclick="resetScores()">↺ Reset</button>
+  </div>
+</div>
+
+
+</body>
+</html>
